@@ -3,15 +3,15 @@ import { persist } from "zustand/middleware";
 import type { ScheduledWorkflow, WorkflowType } from "@/types/research";
 
 /**
- * The BFF exposes no schedule endpoints yet, so scheduled workflows are kept
- * client-side (localStorage). Swap this store for a TanStack Query hook once a
- * schedules API exists — the UI only depends on this interface.
+ * Demo-mode schedules (no backend): kept in localStorage and fired by <ScheduleRunner/> while the
+ * dashboard is open. With a real backend the server owns schedules (see hooks/useSchedules.ts).
  */
 interface SchedulesState {
   schedules: ScheduledWorkflow[];
-  addSchedule: (input: { ticker: string; workflow_type: WorkflowType; cron: string }) => void;
+  addSchedule: (input: { ticker: string; workflow_type: WorkflowType; cron: string; query?: string }) => void;
   toggleSchedule: (id: string, enabled: boolean) => void;
   removeSchedule: (id: string) => void;
+  markRan: (id: string, iso: string) => void;
 }
 
 function makeId(): string {
@@ -33,8 +33,10 @@ export const useSchedulesStore = create<SchedulesState>()(
               ticker: input.ticker,
               workflow_type: input.workflow_type,
               cron: input.cron,
+              query: input.query?.trim() || null,
               enabled: true,
               created_at: new Date().toISOString(),
+              last_run_at: null,
             },
           ],
         })),
@@ -44,6 +46,10 @@ export const useSchedulesStore = create<SchedulesState>()(
         })),
       removeSchedule: (id) =>
         set((state) => ({ schedules: state.schedules.filter((s) => s.id !== id) })),
+      markRan: (id, iso) =>
+        set((state) => ({
+          schedules: state.schedules.map((s) => (s.id === id ? { ...s, last_run_at: iso } : s)),
+        })),
     }),
     { name: "mra.schedules" },
   ),

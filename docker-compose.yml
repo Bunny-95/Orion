@@ -96,6 +96,27 @@ services:
     ports:
       - "8000:8000"
 
+  # Fires due schedules: calls POST /internal/schedules/run-due once a minute.
+  # Needs INTERNAL_API_KEY in api-server/agent_service/.env (same file the agent service reads).
+  scheduler:
+    image: curlimages/curl:8.10.1
+    restart: unless-stopped
+    env_file:
+      - path: ./api-server/agent_service/.env
+        required: false
+    depends_on:
+      - agent-service
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "scheduler started; checking schedules every 60s"
+        while true; do
+          curl -fsS -X POST -H "X-Internal-Key: $${INTERNAL_API_KEY}" \
+            http://agent-service:8000/internal/schedules/run-due || echo "run-due failed (is INTERNAL_API_KEY set and agent-service up?)"
+          echo
+          sleep 60
+        done
+
   bff:
     build:
       context: ./api-server/bff_gateway
