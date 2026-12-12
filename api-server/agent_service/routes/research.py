@@ -40,6 +40,9 @@ ESTIMATED_SECONDS = {
     WorkflowType.competitor_comparison: 720,
     WorkflowType.sec_filing_digest: 360,
     WorkflowType.technical_snapshot: 180,
+    WorkflowType.deep_audit: 600,
+    WorkflowType.daily_scan: 150,
+    WorkflowType.earnings_pulse: 300,
 }
 PRIORITY_MULTIPLIER = {"high": 0.8, "normal": 1.0, "low": 1.3}
 TERMINAL = ("completed", "failed", "cancelled")
