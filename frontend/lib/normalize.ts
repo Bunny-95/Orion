@@ -11,6 +11,10 @@ import type {
   SubmitResearchResponse,
   TraceEntry,
   WorkflowType,
+  EvidenceCalculation,
+  EvidenceCheck,
+  EvidenceConflict,
+  EvidenceVerdict,
 } from "@/types/research";
 
 /**
@@ -219,6 +223,7 @@ function normalizeMetrics(raw: unknown, snapshot: Rec | null): KeyMetric[] {
         missing,
         change_pct: num(firstDefined(m, ["change_pct", "change"])),
         source: strOrNull(m.source),
+        citation_id: num(m.citation_id),
       });
     });
     return out;
@@ -237,6 +242,40 @@ function normalizeMetrics(raw: unknown, snapshot: Rec | null): KeyMetric[] {
   ];
 }
 
+function strList(raw: unknown): string[] {
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+}
+
+function normalizeCalculation(raw: unknown): EvidenceCalculation | null {
+  if (!isRecord(raw)) return null;
+  const code = str(firstDefined(raw, ["code", "script"]));
+  const output = str(firstDefined(raw, ["output", "result"]));
+  if (!code && !output) return null;
+  return { description: str(firstDefined(raw, ["description", "goal"])), code, inputs: strList(raw.inputs), output };
+}
+
+function normalizeVerdict(raw: unknown): EvidenceVerdict | null {
+  const v = typeof raw === "string" ? raw.toLowerCase() : "";
+  return v === "verified" || v === "needs_more_evidence" || v === "rejected" ? v : null;
+}
+
+function normalizeChecks(raw: unknown): EvidenceCheck[] {
+  if (!Array.isArray(raw)) return [];
+  const out: EvidenceCheck[] = [];
+  raw.forEach((c) => {
+    if (isRecord(c) && typeof c.name === "string") out.push({ name: c.name, passed: c.passed === true });
+  });
+  return out;
+}
+
+function normalizeConflict(raw: unknown): EvidenceConflict | null {
+  if (!isRecord(raw)) return null;
+  const other_value = str(raw.other_value);
+  const other_source = str(raw.other_source);
+  if (!other_value && !other_source) return null;
+  return { other_value, other_source, resolution: str(raw.resolution) };
+}
+
 function normalizeCitations(raw: unknown): Citation[] {
   if (!Array.isArray(raw)) return [];
   const out: Citation[] = [];
@@ -246,9 +285,18 @@ function normalizeCitations(raw: unknown): Citation[] {
       id: num(firstDefined(c, ["id", "index", "n"])) ?? i + 1,
       source_url: str(firstDefined(c, ["source_url", "url"])),
       source_type: str(firstDefined(c, ["source_type", "type"]), "unknown"),
-      metric: str(c.metric, "—"),
+      metric: str(firstDefined(c, ["metric", "metric_name"]), "—"),
       value: formatMetricValue(c.value).text,
       confidence: toScore(c.confidence),
+      period: strOrNull(c.period),
+      raw_snippet: strOrNull(firstDefined(c, ["raw_snippet", "snippet", "quote"])),
+      source_location: strOrNull(firstDefined(c, ["source_location", "location"])),
+      calculation: normalizeCalculation(c.calculation),
+      verdict: normalizeVerdict(c.verdict),
+      verified_by: strOrNull(c.verified_by),
+      checks: normalizeChecks(c.checks),
+      conflict: normalizeConflict(c.conflict),
+      trace_ids: strList(c.trace_ids),
     });
   });
   return out;

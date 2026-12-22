@@ -1,4 +1,4 @@
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { FileSearch, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MetricCardProps {
@@ -10,18 +10,42 @@ interface MetricCardProps {
   /** Value was null/missing in the backend response — render muted. */
   missing?: boolean;
   className?: string;
+  /** When set, the tile is clickable (opens the evidence panel for this figure). */
+  onClick?: () => void;
 }
 
 /** Financial metric tile: label, mono value, change %, source. */
-export function MetricCard({ label, value, changePct, source, missing, className }: MetricCardProps) {
+export function MetricCard({ label, value, changePct, source, missing, className, onClick }: MetricCardProps) {
   const hasChange = typeof changePct === "number" && Number.isFinite(changePct);
   const positive = hasChange && (changePct as number) >= 0;
+  const interactive = typeof onClick === "function";
 
   return (
-    <div className={cn("terminal-card flex flex-col gap-2 p-4", className)}>
-      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
+    <div
+      className={cn(
+        "terminal-card flex flex-col gap-2 p-4",
+        interactive && "cursor-pointer transition-shadow hover:ring-1 hover:ring-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        className,
+      )}
+      role={interactive ? "button" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      title={interactive ? "Show where this number came from" : undefined}
+      onClick={onClick}
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+        {interactive && <FileSearch className="size-3.5 text-primary/70" aria-hidden />}
+      </div>
       <div className="flex items-end justify-between gap-2">
         <p
           className={cn(
