@@ -6,6 +6,7 @@ import { renderWithCitations } from "@/components/CitationBadge";
 import { ConfidenceBar } from "@/components/ConfidenceBar";
 import { JsonViewer } from "@/components/JsonViewer";
 import { MetricCard } from "@/components/MetricCard";
+import { ProvenanceProvider, useProvenance } from "@/components/research/report/ProvenanceProvider";
 import { CitationsTable } from "@/components/research/report/CitationsTable";
 import { DataCoverage } from "@/components/research/report/DataCoverage";
 import { TraceLogView } from "@/components/research/report/TraceLogView";
@@ -14,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downloadReportPdf } from "@/lib/api";
 import { formatFullDateTime } from "@/lib/format";
-import type { Citation, ResearchReport } from "@/types/research";
+import type { Citation, KeyMetric, ResearchReport } from "@/types/research";
 
 const COLLAPSE_AT = 3000;
 
@@ -49,6 +50,29 @@ function SectionBody({ text, citations }: { text: string; citations: Citation[] 
   );
 }
 
+/** Key figures; a tile opens the evidence panel when the report links it to a citation. */
+function MetricGrid({ metrics, citations }: { metrics: KeyMetric[]; citations: Citation[] }) {
+  const provenance = useProvenance();
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {metrics.map((m) => {
+        const linked = provenance !== null && m.citation_id != null && citations.some((c) => c.id === m.citation_id);
+        return (
+          <MetricCard
+            key={m.label}
+            label={m.label}
+            value={m.value}
+            missing={m.missing}
+            changePct={m.change_pct}
+            source={m.source}
+            onClick={linked ? () => provenance?.open(m.citation_id as number) : undefined}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 export function ReportViewer({ report }: { report: ResearchReport }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -77,6 +101,7 @@ export function ReportViewer({ report }: { report: ResearchReport }) {
   };
 
   return (
+    <ProvenanceProvider report={report}>
     <Card>
       <CardHeader className="flex-row flex-wrap items-start justify-between gap-4">
         <div>
@@ -119,20 +144,7 @@ export function ReportViewer({ report }: { report: ResearchReport }) {
 
           <TabsContent value="summary" className="space-y-5">
             <DataCoverage report={report} />
-            {report.key_metrics.length > 0 && (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {report.key_metrics.map((m) => (
-                  <MetricCard
-                    key={m.label}
-                    label={m.label}
-                    value={m.value}
-                    missing={m.missing}
-                    changePct={m.change_pct}
-                    source={m.source}
-                  />
-                ))}
-              </div>
-            )}
+            {report.key_metrics.length > 0 && <MetricGrid metrics={report.key_metrics} citations={report.citations} />}
             {report.executive_summary.trim() ? (
               <Paragraphs text={report.executive_summary} citations={report.citations} />
             ) : (
@@ -185,5 +197,6 @@ export function ReportViewer({ report }: { report: ResearchReport }) {
         </Tabs>
       </CardContent>
     </Card>
+    </ProvenanceProvider>
   );
 }

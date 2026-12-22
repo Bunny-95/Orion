@@ -94,6 +94,8 @@ export interface KeyMetric {
   missing?: boolean;
   change_pct?: number | null;
   source?: string | null;
+  /** Citation that backs this figure; makes the tile open the provenance panel. */
+  citation_id?: number | null;
 }
 
 export interface ReportSection {
@@ -101,6 +103,29 @@ export interface ReportSection {
   title: string;
   /** May contain inline citation markers like [1], [2]. */
   content: string;
+}
+
+/** How an independent check judged a cited value. */
+export type EvidenceVerdict = "verified" | "needs_more_evidence" | "rejected";
+
+export interface EvidenceCheck {
+  name: string;
+  passed: boolean;
+}
+
+/** The code that produced a derived number (run in the sandbox), kept so it can be re-run. */
+export interface EvidenceCalculation {
+  description: string;
+  code: string;
+  inputs: string[];
+  output: string;
+}
+
+/** Another source reported a different value for the same metric. */
+export interface EvidenceConflict {
+  other_value: string;
+  other_source: string;
+  resolution: string;
 }
 
 export interface Citation {
@@ -111,6 +136,20 @@ export interface Citation {
   value: string;
   /** 0–1, or null when the backend gave no confidence. */
   confidence: number | null;
+
+  /* Provenance details. All optional: shown when the backend/agents recorded them. */
+  period?: string | null;
+  /** Exact text or table row the value was read from. */
+  raw_snippet?: string | null;
+  /** Where in the source, e.g. "page 41, Table 3". */
+  source_location?: string | null;
+  calculation?: EvidenceCalculation | null;
+  verdict?: EvidenceVerdict | null;
+  verified_by?: string | null;
+  checks?: EvidenceCheck[];
+  conflict?: EvidenceConflict | null;
+  /** Ids of trace-log entries (tool calls) that produced this evidence. */
+  trace_ids?: string[];
 }
 
 export interface TraceEntry {

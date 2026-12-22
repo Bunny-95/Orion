@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useProvenance } from "@/components/research/report/ProvenanceProvider";
 import { hostnameOf } from "@/lib/format";
 import type { Citation } from "@/types/research";
 
@@ -21,6 +22,7 @@ const PAGE = 50;
 
 export function CitationsTable({ citations }: { citations: Citation[] }) {
   const [limit, setLimit] = useState(PAGE);
+  const provenance = useProvenance();
   if (citations.length === 0) {
     return <p className="py-8 text-center text-sm text-muted-foreground">No citations in this report.</p>;
   }
@@ -37,6 +39,7 @@ export function CitationsTable({ citations }: { citations: Citation[] }) {
             <TableHead>Metric</TableHead>
             <TableHead className="text-right">Value</TableHead>
             <TableHead className="w-44">Confidence</TableHead>
+            {provenance && <TableHead className="w-24 text-right">Evidence</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -71,6 +74,13 @@ export function CitationsTable({ citations }: { citations: Citation[] }) {
               <TableCell>
                 <ConfidenceBar value={c.confidence} />
               </TableCell>
+              {provenance && (
+                <TableCell className="text-right">
+                  <Button variant="ghost" size="sm" onClick={() => provenance.open(c.id)} aria-label={`Show evidence for citation ${c.id}`}>
+                    View
+                  </Button>
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

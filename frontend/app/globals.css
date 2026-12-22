@@ -320,3 +320,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Provenance side panel */
+@keyframes prov-slide-in {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prov-panel { animation: none !important; }
+}
