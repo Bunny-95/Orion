@@ -41,6 +41,21 @@ TEMPLATES = [
         description="Price action, trend and volume indicators from market data.",
         estimated_duration_seconds=180, default_query="Give a technical snapshot of recent price action.",
     ),
+    WorkflowTemplate(
+        id="deep-audit", name="Deep Audit", workflow_type=WorkflowType.deep_audit,
+        description="Full multi-agent investigation: filings, market data, news and quant checks with cross-source verification.",
+        estimated_duration_seconds=600, default_query="Provide a comprehensive investment research report.",
+    ),
+    WorkflowTemplate(
+        id="daily-scan", name="Daily Scan", workflow_type=WorkflowType.daily_scan,
+        description="Lightweight sweep of price action, headlines and notable filings since the last close.",
+        estimated_duration_seconds=150, default_query="Summarize what changed since the last close: price action, headlines and notable filings.",
+    ),
+    WorkflowTemplate(
+        id="earnings-pulse", name="Earnings Pulse", workflow_type=WorkflowType.earnings_pulse,
+        description="Focused read on the latest earnings: guidance, surprises and estimate revisions.",
+        estimated_duration_seconds=300, default_query="Analyze the most recent earnings release.",
+    ),
 ]
 
 

@@ -238,4 +238,8 @@ export interface ScheduledWorkflow {
   cron: string;
   enabled: boolean;
   created_at: string;
+  /** Optional question sent with every run; a default is used when empty. */
+  query?: string | null;
+  /** When the schedule last fired (ISO). Null/absent until the first run. */
+  last_run_at?: string | null;
 }

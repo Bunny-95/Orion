@@ -5,6 +5,7 @@ import type {
   RunStatus,
   SubmitResearchRequest,
   SubmitResearchResponse,
+  ScheduledWorkflow,
 } from "@/types/research";
 import { normalizeHistory, normalizeReport, normalizeStatus, normalizeSubmit } from "@/lib/normalize";
 
@@ -73,15 +74,21 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const headers = await buildHeaders(init.headers, init.body !== undefined);
   const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!res.ok) throw await toApiError(res);
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
 /* ------------------------------------------------------------------ */
 
+/** The API's priorities are low | normal | high; the UI's "standard" is the API's "normal". */
+function apiPriority(priority: SubmitResearchRequest["priority"]): string {
+  return priority === "standard" ? "normal" : priority;
+}
+
 export async function submitResearch(body: SubmitResearchRequest): Promise<SubmitResearchResponse> {
   const raw = await apiFetch<unknown>("/api/research/submit", {
     method: "POST",
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, priority: apiPriority(body.priority) }),
   });
   const parsed = normalizeSubmit(raw);
   if (!parsed) throw new ApiError(502, "The server accepted the request but returned no run_id.", raw);
@@ -134,4 +141,60 @@ export async function downloadReportPdf(runId: string, ticker: string): Promise<
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+/* ------------------------------ Schedules ------------------------------ */
+
+/** Shape returned by the server (Layer 4) for a schedule. */
+export interface ServerSchedule {
+  id: string;
+  ticker: string;
+  workflow_type: ScheduledWorkflow["workflow_type"];
+  cron_expr: string;
+  active: boolean;
+  created_at: string;
+  last_run_at?: string | null;
+  query?: string | null;
+}
+
+export function mapServerSchedule(s: ServerSchedule): ScheduledWorkflow {
+  return {
+    id: s.id,
+    ticker: s.ticker,
+    workflow_type: s.workflow_type,
+    cron: s.cron_expr,
+    enabled: s.active,
+    created_at: s.created_at,
+    last_run_at: s.last_run_at ?? null,
+    query: s.query ?? null,
+  };
+}
+
+export async function fetchSchedules(): Promise<ScheduledWorkflow[]> {
+  const data = await apiFetch<{ items?: ServerSchedule[] }>("/api/workflows/schedules");
+  return (data.items ?? []).filter((s) => s.active).map(mapServerSchedule);
+}
+
+export interface NewScheduleInput {
+  ticker: string;
+  workflow_type: ScheduledWorkflow["workflow_type"];
+  cron: string;
+  query?: string;
+}
+
+export async function createSchedule(input: NewScheduleInput): Promise<ScheduledWorkflow> {
+  const created = await apiFetch<ServerSchedule>("/api/workflows/schedule", {
+    method: "POST",
+    body: JSON.stringify({
+      ticker: input.ticker,
+      workflow_type: input.workflow_type,
+      cron_expr: input.cron,
+      ...(input.query?.trim() ? { query: input.query.trim() } : {}),
+    }),
+  });
+  return mapServerSchedule(created);
+}
+
+export async function deleteSchedule(id: string): Promise<void> {
+  await apiFetch<void>(`/api/workflows/schedule/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

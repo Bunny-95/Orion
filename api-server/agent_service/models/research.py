@@ -15,6 +15,10 @@ class WorkflowType(str, Enum):
     competitor_comparison = "competitor_comparison"
     sec_filing_digest = "sec_filing_digest"
     technical_snapshot = "technical_snapshot"
+    # Names used by the dashboard and the Layer 1 workflow (ResearchRequest.workflow_type).
+    deep_audit = "deep_audit"
+    daily_scan = "daily_scan"
+    earnings_pulse = "earnings_pulse"
 
 
 class Priority(str, Enum):

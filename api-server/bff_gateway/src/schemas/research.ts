@@ -6,6 +6,10 @@ export const WORKFLOW_TYPES = [
   "competitor_comparison",
   "sec_filing_digest",
   "technical_snapshot",
+  // Names used by the dashboard and the Layer 1 workflow.
+  "deep_audit",
+  "daily_scan",
+  "earnings_pulse",
 ] as const;
 
 export const ResearchSubmitSchema = z

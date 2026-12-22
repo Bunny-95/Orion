@@ -16,35 +16,52 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CRON_PRESETS, nextRunDate } from "@/lib/cron";
+import { useSchedules } from "@/hooks/useSchedules";
+import { CRON_PRESETS, DEMO_CRON_PRESET, nextRunDate } from "@/lib/cron";
+import { MOCK_MODE } from "@/lib/mock-mode";
+import { SCHEDULE_TZ, SCHEDULE_TZ_LABEL } from "@/lib/schedule-config";
 import { WORKFLOW_OPTIONS } from "@/lib/workflows";
-import { useSchedulesStore } from "@/store/schedules";
 import type { WorkflowType } from "@/types/research";
 
 export function NewScheduleDialog() {
-  const addSchedule = useSchedulesStore((s) => s.addSchedule);
+  const { create } = useSchedules();
 
   const [open, setOpen] = useState(false);
   const [ticker, setTicker] = useState("");
   const [tickerValid, setTickerValid] = useState(false);
   const [workflow, setWorkflow] = useState<WorkflowType>("daily_scan");
-  const [cron, setCron] = useState("0 9 * * 1-5");
+  const [cron, setCron] = useState("0 9 * * *");
+  const [question, setQuestion] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const next = useMemo(() => nextRunDate(cron), [cron]);
-  const canSave = tickerValid && next !== null;
+  const presets = MOCK_MODE ? [...CRON_PRESETS, DEMO_CRON_PRESET] : CRON_PRESETS;
+  // The server only accepts 5-field cron and evaluates it in UTC; demo mode uses the browser timezone.
+  const next = useMemo(() => nextRunDate(cron, { tz: SCHEDULE_TZ, fiveFieldsOnly: !MOCK_MODE }), [cron]);
+  const canSave = tickerValid && next !== null && !saving;
 
   const reset = () => {
     setTicker("");
     setWorkflow("daily_scan");
-    setCron("0 9 * * 1-5");
+    setCron("0 9 * * *");
+    setQuestion("");
+    setError(null);
   };
 
-  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!canSave) return;
-    addSchedule({ ticker, workflow_type: workflow, cron: cron.trim() });
-    setOpen(false);
-    reset();
+    setSaving(true);
+    setError(null);
+    try {
+      await create({ ticker, workflow_type: workflow, cron: cron.trim(), query: question.trim() || undefined });
+      setOpen(false);
+      reset();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create the schedule.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -56,11 +73,11 @@ export function NewScheduleDialog() {
         </Button>
       </DialogTrigger>
       <DialogContent>
-        <form onSubmit={onSubmit}>
+        <form onSubmit={(e) => void onSubmit(e)}>
           <DialogHeader>
             <DialogTitle>New scheduled workflow</DialogTitle>
             <DialogDescription>
-              Run a workflow automatically on a cron schedule (your local timezone).
+              Run a workflow for one company automatically, for example every day at 09:00 ({SCHEDULE_TZ_LABEL}).
             </DialogDescription>
           </DialogHeader>
 
@@ -93,6 +110,17 @@ export function NewScheduleDialog() {
             </div>
 
             <div className="space-y-1.5">
+              <Label htmlFor="sch-question">Question (optional)</Label>
+              <Input
+                id="sch-question"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="e.g. What changed since yesterday?"
+                maxLength={500}
+              />
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="sch-cron">Cron expression</Label>
               <Input
                 id="sch-cron"
@@ -104,7 +132,7 @@ export function NewScheduleDialog() {
                 className="font-mono"
               />
               <div className="flex flex-wrap gap-2 pt-1">
-                {CRON_PRESETS.map((p) => (
+                {presets.map((p) => (
                   <button
                     key={p.cron}
                     type="button"
@@ -126,6 +154,7 @@ export function NewScheduleDialog() {
                   Invalid cron expression. Use 5 fields: minute hour day month weekday.
                 </p>
               )}
+              {error && <p className="pt-1 text-xs text-danger">{error}</p>}
             </div>
           </div>
 
@@ -134,7 +163,7 @@ export function NewScheduleDialog() {
               Cancel
             </Button>
             <Button type="submit" disabled={!canSave}>
-              Create schedule
+              {saving ? "Saving…" : "Create schedule"}
             </Button>
           </DialogFooter>
         </form>
